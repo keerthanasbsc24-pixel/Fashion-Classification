@@ -17,41 +17,90 @@ st.set_page_config(
 def load_model():
     return tf.keras.models.load_model("fashion_model.keras")
 
+
 @st.cache_data
 def load_classes():
     with open("class_names.json", "r") as f:
         return json.load(f)
 
+
 model = load_model()
 class_names = load_classes()
 
-# Detect dominant colour
+
+# Improved dominant colour detection
 def detect_color(image):
-    small = image.resize((50, 50))
-    pixels = np.array(small).reshape(-1, 3)
-    avg = np.mean(pixels, axis=0)
 
-    r, g, b = avg
+    hsv_image = image.convert("HSV")
+    pixels = np.array(hsv_image).reshape(-1, 3)
 
-    if max(r, g, b) - min(r, g, b) < 20:
-        if np.mean(avg) < 70:
+    hue = pixels[:, 0] * 360 / 255
+    saturation = pixels[:, 1]
+    brightness = pixels[:, 2]
+
+    # Ignore most white and grey background pixels
+    mask = (saturation > 55) & (brightness > 45)
+
+    selected_hues = hue[mask]
+    selected_saturation = saturation[mask]
+
+    # Handle images with no colourful pixels
+    if len(selected_hues) == 0:
+
+        rgb_pixels = np.array(image.resize((50, 50))).reshape(-1, 3)
+        average = np.mean(rgb_pixels, axis=0)
+        brightness_avg = np.mean(average)
+
+        if brightness_avg < 70:
             return "Black"
-        elif np.mean(avg) > 190:
+        elif brightness_avg > 190:
             return "White"
-        return "Grey"
+        else:
+            return "Grey"
 
-    if r > g and r > b:
-        return "Red" if r > 150 else "Brown"
-    if g > r and g > b:
+    # Find the dominant hue
+    histogram, bins = np.histogram(
+        selected_hues,
+        bins=36,
+        range=(0, 360),
+        weights=selected_saturation
+    )
+
+    dominant_index = np.argmax(histogram)
+
+    dominant_hue = (
+        bins[dominant_index] + bins[dominant_index + 1]
+    ) / 2
+
+    # Identify dominant colour
+    if dominant_hue < 15 or dominant_hue >= 345:
+        return "Red"
+
+    elif dominant_hue < 45:
+        return "Orange"
+
+    elif dominant_hue < 70:
+        return "Yellow"
+
+    elif dominant_hue < 165:
         return "Green"
-    if b > r and b > g:
+
+    elif dominant_hue < 200:
+        return "Cyan"
+
+    elif dominant_hue < 260:
         return "Blue"
 
-    return "Multicolour"
+    elif dominant_hue < 300:
+        return "Purple"
+
+    else:
+        return "Pink"
 
 
 # Complementary clothing recommendations
 def get_matching_clothes(category):
+
     category = category.lower()
 
     if "top" in category or "shirt" in category or "blouse" in category:
@@ -78,8 +127,13 @@ def get_matching_clothes(category):
 
 # Header
 st.title("👗 AI Fashion Recommendation System")
-st.write("Upload your outfit and discover matching fashion products.")
+
+st.write(
+    "Upload your outfit and discover matching fashion products."
+)
+
 st.divider()
+
 
 # Image upload
 uploaded = st.file_uploader(
@@ -87,7 +141,9 @@ uploaded = st.file_uploader(
     type=["jpg", "jpeg", "png"]
 )
 
+
 if uploaded:
+
     image = Image.open(uploaded).convert("RGB")
 
     col1, col2 = st.columns(2)
@@ -99,22 +155,32 @@ if uploaded:
             use_container_width=True
         )
 
-    # AI analysis
+    # AI clothing analysis
     resized = image.resize((96, 96))
+
     img_array = np.array(resized).astype("float32") / 255.0
+
     img_array = np.expand_dims(img_array, axis=0)
 
     predictions = model.predict(img_array, verbose=0)[0]
+
     predicted_index = int(np.argmax(predictions))
+
     predicted_category = class_names[predicted_index]
+
     confidence = float(predictions[predicted_index]) * 100
 
+    # Detect clothing colour
     color = detect_color(image)
 
     with col2:
+
         st.subheader("✨ AI Analysis Results")
+
         st.success(f"Category: {predicted_category}")
+
         st.info(f"Detected colour: {color}")
+
         st.write(f"Confidence: {confidence:.2f}%")
 
     st.divider()
@@ -123,7 +189,9 @@ if uploaded:
     st.subheader("🛍️ What would you like recommendations for?")
 
     clothing = st.checkbox("Clothing", value=True)
+
     footwear = st.checkbox("Footwear")
+
     accessories = st.checkbox("Accessories")
 
     count = st.slider(
@@ -133,45 +201,64 @@ if uploaded:
         value=6
     )
 
-    if st.button("✨ Generate Recommendations", use_container_width=True):
+    if st.button(
+        "✨ Generate Recommendations",
+        use_container_width=True
+    ):
 
         selected = []
 
         if clothing:
             selected.append("clothing")
+
         if footwear:
             selected.append("footwear")
+
         if accessories:
             selected.append("accessories")
 
         if not selected:
+
             st.warning("Please select at least one category.")
 
         else:
+
             st.subheader("Your Fashion Recommendations")
 
-            matching_clothes = get_matching_clothes(predicted_category)
+            matching_clothes = get_matching_clothes(
+                predicted_category
+            )
 
             search_terms = {
+
                 "clothing": f"{color} {matching_clothes}",
+
                 "footwear": f"{color} matching women footwear",
+
                 "accessories": f"{color} matching fashion accessories"
             }
 
             links = {
+
                 "Myntra": "https://www.myntra.com/",
+
                 "Amazon India": "https://www.amazon.in/s?k=",
+
                 "Flipkart": "https://www.flipkart.com/search?q="
             }
 
             for category in selected:
+
                 st.markdown(f"### {category.title()}")
 
                 search_query = search_terms[category]
 
-                st.write(f"Suggested products: {search_query}")
+                st.write(
+                    f"Suggested products: {search_query}"
+                )
 
                 for platform, base_url in links.items():
+
                     url = base_url + quote_plus(search_query)
 
                     st.markdown(
@@ -183,5 +270,7 @@ if uploaded:
                 "Prices and availability are shown by the retailers."
             )
 
+
 st.divider()
+
 st.caption("AI-Based Fashion Recommendation System")
