@@ -32,9 +32,11 @@ class_names = load_classes()
 def detect_color(image):
 
     hsv_image = image.convert("HSV")
-    pixels = np.array(hsv_image).reshape(-1, 3)
 
-    hue = pixels[:, 0] * 360 / 255
+    # Convert to float32 to prevent OverflowError
+    pixels = np.array(hsv_image).reshape(-1, 3).astype(np.float32)
+
+    hue = pixels[:, 0] * 360.0 / 255.0
     saturation = pixels[:, 1]
     brightness = pixels[:, 2]
 
@@ -47,7 +49,10 @@ def detect_color(image):
     # Handle images with no colourful pixels
     if len(selected_hues) == 0:
 
-        rgb_pixels = np.array(image.resize((50, 50))).reshape(-1, 3)
+        rgb_pixels = np.array(
+            image.resize((50, 50))
+        ).reshape(-1, 3).astype(np.float32)
+
         average = np.mean(rgb_pixels, axis=0)
         brightness_avg = np.mean(average)
 
@@ -58,7 +63,7 @@ def detect_color(image):
         else:
             return "Grey"
 
-    # Find the dominant hue
+    # Find dominant hue
     histogram, bins = np.histogram(
         selected_hues,
         bins=36,
