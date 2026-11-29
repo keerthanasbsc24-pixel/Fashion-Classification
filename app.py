@@ -4,87 +4,150 @@ import tensorflow as tf
 import numpy as np
 import json
 from PIL import Image
+from urllib.parse import quote_plus
 
-# Page configuration
 st.set_page_config(
-    page_title="Fashion Classification",
+    page_title="AI Fashion Recommendation",
     page_icon="👗",
-    layout="centered"
+    layout="wide"
 )
 
-# Load model and class names
+# Load trained model
 @st.cache_resource
 def load_model():
     return tf.keras.models.load_model("fashion_model.keras")
 
 @st.cache_data
 def load_classes():
-    with open("class_names.json", "r") as file:
-        return json.load(file)
+    with open("class_names.json", "r") as f:
+        return json.load(f)
 
 model = load_model()
 class_names = load_classes()
 
-# Application title
-st.title("👗 Fashion Classification System")
-st.write(
-    "Upload a fashion image and let the AI model "
-    "predict its clothing category."
-)
+# Detect dominant colour
+def detect_color(image):
+    small = image.resize((50, 50))
+    pixels = np.array(small).reshape(-1, 3)
+    avg = np.mean(pixels, axis=0)
 
+    r, g, b = avg
+
+    if max(r, g, b) - min(r, g, b) < 20:
+        if np.mean(avg) < 70:
+            return "Black"
+        elif np.mean(avg) > 190:
+            return "White"
+        return "Grey"
+
+    if r > g and r > b:
+        return "Red" if r > 150 else "Brown"
+    if g > r and g > b:
+        return "Green"
+    if b > r and b > g:
+        return "Blue"
+
+    return "Multicolour"
+
+# Header
+st.title("👗 AI Fashion Recommendation System")
+st.write("Upload your outfit and discover matching fashion products.")
 st.divider()
 
 # Image upload
-uploaded_file = st.file_uploader(
-    "Upload a fashion image",
+uploaded = st.file_uploader(
+    "Upload your fashion image",
     type=["jpg", "jpeg", "png"]
 )
 
-if uploaded_file is not None:
+if uploaded:
+    image = Image.open(uploaded).convert("RGB")
 
-    image = Image.open(uploaded_file).convert("RGB")
+    col1, col2 = st.columns(2)
 
-    st.image(
-        image,
-        caption="Uploaded Fashion Image",
-        use_container_width=True
-    )
+    with col1:
+        st.image(image, caption="Your Uploaded Outfit",
+                 use_container_width=True)
 
-    if st.button("Predict Fashion Category"):
+    # AI analysis
+    resized = image.resize((96, 96))
+    img_array = np.array(resized).astype("float32") / 255.0
+    img_array = np.expand_dims(img_array, axis=0)
 
-        # Preprocess image
-        resized_image = image.resize((96, 96))
+    predictions = model.predict(img_array, verbose=0)[0]
+    predicted_index = int(np.argmax(predictions))
+    predicted_category = class_names[predicted_index]
+    confidence = float(predictions[predicted_index]) * 100
 
-        img_array = np.array(resized_image).astype("float32") / 255.0
-        img_array = np.expand_dims(img_array, axis=0)
+    color = detect_color(image)
 
-        # Model prediction
-        predictions = model.predict(img_array)[0]
-
-        predicted_index = int(np.argmax(predictions))
-        confidence = float(predictions[predicted_index]) * 100
-
-        predicted_category = class_names[predicted_index]
-
-        # Display result
-        st.success("Prediction Completed!")
-
-        st.subheader("Predicted Fashion Category")
-        st.markdown(f"## 👚 {predicted_category}")
-
+    with col2:
+        st.subheader("✨ AI Analysis Results")
+        st.success(f"Category: {predicted_category}")
+        st.info(f"Detected colour: {color}")
         st.write(f"Confidence: {confidence:.2f}%")
 
-        # Top 5 predictions
-        st.subheader("Top 5 Predictions")
+    st.divider()
 
-        top_5 = np.argsort(predictions)[-5:][::-1]
+    # Recommendation preferences
+    st.subheader("🛍️ What would you like recommendations for?")
 
-        for index in top_5:
-            category = class_names[int(index)]
-            score = float(predictions[index]) * 100
+    clothing = st.checkbox("Clothing", value=True)
+    footwear = st.checkbox("Footwear")
+    accessories = st.checkbox("Accessories")
 
-            st.write(f"**{category}** — {score:.2f}%")
-            st.progress(float(predictions[index]))
+    count = st.slider(
+        "Number of recommendations",
+        min_value=3,
+        max_value=12,
+        value=6
+    )
+
+    if st.button("✨ Generate Recommendations", use_container_width=True):
+
+        selected = []
+
+        if clothing:
+            selected.append("clothing")
+        if footwear:
+            selected.append("footwear")
+        if accessories:
+            selected.append("accessories")
+
+        if not selected:
+            st.warning("Please select at least one category.")
+
+        else:
+            st.subheader("Your Fashion Recommendations")
+
+            search_terms = {
+                "clothing": f"{color} matching {predicted_category} women fashion",
+                "footwear": f"{color} matching footwear fashion",
+                "accessories": f"{color} matching fashion accessories"
+            }
+
+            for category in selected:
+                st.markdown(f"### {category.title()}")
+
+                search_query = search_terms[category]
+
+                links = {
+                    "Myntra": "https://www.myntra.com/",
+                    "Amazon India": "https://www.amazon.in/s?k=",
+                    "Flipkart": "https://www.flipkart.com/search?q="
+                }
+
+                for platform, base_url in links.items():
+                    url = base_url + quote_plus(search_query)
+
+                    st.markdown(
+                        f"- [{platform} – Explore matching products]({url})"
+                    )
+
+            st.caption(
+                "Shopping links open live retailer search results. "
+                "Prices and availability are shown by the retailers."
+            )
 
 st.divider()
-st.caption("AI-Based Fashion Classification Project")
+st.caption("AI-Based Fashion Recommendation System")
