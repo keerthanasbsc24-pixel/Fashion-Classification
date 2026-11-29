@@ -105,9 +105,6 @@ if uploaded:
 
     confidence = float(predictions[predicted_index]) * 100
 
-    # Top 3 predictions
-    top_indices = np.argsort(predictions)[-3:][::-1]
-
     with col2:
 
         st.subheader("✨ AI Fashion Analysis")
@@ -115,13 +112,6 @@ if uploaded:
         st.success(f"Detected Category: {detected_category}")
 
         st.write(f"Analysis Confidence: {confidence:.2f}%")
-
-        st.write("Other possible categories:")
-
-        for index in top_indices[1:]:
-            st.write(
-                f"- {class_names[index]}: {predictions[index] * 100:.2f}%"
-            )
 
     st.divider()
 
