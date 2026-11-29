@@ -33,37 +33,47 @@ def detect_color(image):
 
     hsv_image = image.convert("HSV")
 
-    # Convert to float32 to prevent OverflowError
+    # Convert pixels to float32 to prevent overflow
     pixels = np.array(hsv_image).reshape(-1, 3).astype(np.float32)
 
     hue = pixels[:, 0] * 360.0 / 255.0
     saturation = pixels[:, 1]
     brightness = pixels[:, 2]
 
-    # Ignore most white and grey background pixels
-    mask = (saturation > 55) & (brightness > 45)
+    # Filter out bright, low-saturation background pixels
+    foreground = (brightness < 210) | (saturation > 55)
 
-    selected_hues = hue[mask]
-    selected_saturation = saturation[mask]
+    foreground_brightness = brightness[foreground]
+    foreground_saturation = saturation[foreground]
 
-    # Handle images with no colourful pixels
-    if len(selected_hues) == 0:
+    if len(foreground_brightness) == 0:
+        return "White"
 
-        rgb_pixels = np.array(
-            image.resize((50, 50))
-        ).reshape(-1, 3).astype(np.float32)
+    # Detect black
+    median_brightness = np.median(foreground_brightness)
+    median_saturation = np.median(foreground_saturation)
 
-        average = np.mean(rgb_pixels, axis=0)
-        brightness_avg = np.mean(average)
+    if median_brightness < 65:
+        return "Black"
 
-        if brightness_avg < 70:
-            return "Black"
-        elif brightness_avg > 190:
-            return "White"
-        else:
+    # Detect grey and white
+    if median_saturation < 35:
+
+        if median_brightness < 150:
             return "Grey"
+        else:
+            return "White"
 
-    # Find dominant hue
+    # Select colourful pixels
+    colour_mask = foreground & (saturation > 55)
+
+    selected_hues = hue[colour_mask]
+    selected_saturation = saturation[colour_mask]
+
+    if len(selected_hues) == 0:
+        return "Grey"
+
+    # Find dominant colour
     histogram, bins = np.histogram(
         selected_hues,
         bins=36,
@@ -77,7 +87,7 @@ def detect_color(image):
         bins[dominant_index] + bins[dominant_index + 1]
     ) / 2
 
-    # Identify dominant colour
+    # Identify colour
     if dominant_hue < 15 or dominant_hue >= 345:
         return "Red"
 
