@@ -49,6 +49,33 @@ def detect_color(image):
 
     return "Multicolour"
 
+
+# Complementary clothing recommendations
+def get_matching_clothes(category):
+    category = category.lower()
+
+    if "top" in category or "shirt" in category or "blouse" in category:
+        return "women pants jeans skirts"
+
+    elif "pant" in category or "jean" in category or "trouser" in category:
+        return "women tops shirts kurtis"
+
+    elif "dress" in category:
+        return "women matching footwear handbags jewellery"
+
+    elif "saree" in category:
+        return "matching saree blouses jewellery"
+
+    elif "skirt" in category:
+        return "women tops shirts blouses"
+
+    elif "kurti" in category or "tunic" in category:
+        return "women leggings palazzo pants"
+
+    else:
+        return "women fashion outfits"
+
+
 # Header
 st.title("👗 AI Fashion Recommendation System")
 st.write("Upload your outfit and discover matching fashion products.")
@@ -66,8 +93,11 @@ if uploaded:
     col1, col2 = st.columns(2)
 
     with col1:
-        st.image(image, caption="Your Uploaded Outfit",
-                 use_container_width=True)
+        st.image(
+            image,
+            caption="Your Uploaded Outfit",
+            use_container_width=True
+        )
 
     # AI analysis
     resized = image.resize((96, 96))
@@ -120,10 +150,18 @@ if uploaded:
         else:
             st.subheader("Your Fashion Recommendations")
 
+            matching_clothes = get_matching_clothes(predicted_category)
+
             search_terms = {
-                "clothing": f"{color} matching {predicted_category} women fashion",
-                "footwear": f"{color} matching footwear fashion",
+                "clothing": f"{color} {matching_clothes}",
+                "footwear": f"{color} matching women footwear",
                 "accessories": f"{color} matching fashion accessories"
+            }
+
+            links = {
+                "Myntra": "https://www.myntra.com/",
+                "Amazon India": "https://www.amazon.in/s?k=",
+                "Flipkart": "https://www.flipkart.com/search?q="
             }
 
             for category in selected:
@@ -131,11 +169,7 @@ if uploaded:
 
                 search_query = search_terms[category]
 
-                links = {
-                    "Myntra": "https://www.myntra.com/",
-                    "Amazon India": "https://www.amazon.in/s?k=",
-                    "Flipkart": "https://www.flipkart.com/search?q="
-                }
+                st.write(f"Suggested products: {search_query}")
 
                 for platform, base_url in links.items():
                     url = base_url + quote_plus(search_query)
