@@ -34,7 +34,7 @@ def get_matching_clothes(category):
 
     category = category.lower()
 
-    if any(word in category for word in ["top", "shirt", "t-shirt", "blouse"]):
+    if any(word in category for word in ["shirt", "tshirt", "t-shirt", "top", "blouse"]):
         return "women pants jeans skirts"
 
     elif any(word in category for word in ["pant", "jean", "trouser"]):
@@ -55,7 +55,7 @@ def get_matching_clothes(category):
     elif "handbag" in category or "bag" in category:
         return "women dresses tops footwear"
 
-    elif "footwear" in category or "shoe" in category:
+    elif "shoe" in category or "footwear" in category:
         return "women dresses jeans skirts"
 
     else:
@@ -92,28 +92,36 @@ if uploaded:
             use_container_width=True
         )
 
-    # AI clothing category analysis
+    # AI Fashion Analysis
     resized = image.resize((96, 96))
 
     img_array = np.array(resized).astype("float32") / 255.0
-
     img_array = np.expand_dims(img_array, axis=0)
 
     predictions = model.predict(img_array, verbose=0)[0]
 
     predicted_index = int(np.argmax(predictions))
-
     detected_category = class_names[predicted_index]
 
     confidence = float(predictions[predicted_index]) * 100
 
+    # Top 3 predictions
+    top_indices = np.argsort(predictions)[-3:][::-1]
+
     with col2:
 
-        st.subheader("✨ AI Analysis Results")
+        st.subheader("✨ AI Fashion Analysis")
 
         st.success(f"Detected Category: {detected_category}")
 
         st.write(f"Analysis Confidence: {confidence:.2f}%")
+
+        st.write("Other possible categories:")
+
+        for index in top_indices[1:]:
+            st.write(
+                f"- {class_names[index]}: {predictions[index] * 100:.2f}%"
+            )
 
     st.divider()
 
@@ -162,23 +170,15 @@ if uploaded:
             )
 
             search_terms = {
-
                 "clothing": matching_clothes,
-
                 "footwear": "women matching footwear",
-
                 "accessories": "women matching fashion accessories"
-
             }
 
             links = {
-
                 "Myntra": "https://www.myntra.com/",
-
                 "Amazon India": "https://www.amazon.in/s?k=",
-
                 "Flipkart": "https://www.flipkart.com/search?q="
-
             }
 
             for category in selected:
